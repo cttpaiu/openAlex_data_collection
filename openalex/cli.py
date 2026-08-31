@@ -48,16 +48,17 @@ def cli() -> None:
       8. openalex topic-search          Analyze missing topics
       9. openalex sample --size 385     Random validation sample
       10. openalex download              Download all papers → JSONL
-     11. openalex convert-to-db         JSONL → DuckDB
-     12. openalex check-db              Paper-centric coverage health report
-     13. openalex impute-country       Recover missing country_code values
-     14. openalex import-wos            Import per-country Web of Science Excel exports
-     15. openalex wos-import-impute     One-shot: CSV → DOI dedupe → OpenAlex fetch → impute
-     16. openalex impute <source>       Imputation pipeline — see `openalex impute --help`
+      11. openalex impute-country        Recover missing country_code values
+      12. openalex convert-to-db         JSONL → DuckDB
+      13. openalex check-db              Paper-centric coverage health report
+      14. openalex import-wos            Import per-country Web of Science Excel exports
+      15. openalex wos-import-impute     One-shot: CSV → DOI dedupe → OpenAlex fetch → impute
+      16. openalex impute <source>       Imputation pipeline — see `openalex impute --help`
   
 
     \b
     Imputation sources (pick one):
+      openalex impute country           Recover missing country_code values
       openalex impute all               Run full pipeline: OpenAlex → CrossRef → SemScholar → LLM
       openalex impute openalex          Re-query OpenAlex for existing DB stubs
       openalex impute crossref          Restore raw_affiliation_string from CrossRef

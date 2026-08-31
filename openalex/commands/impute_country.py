@@ -1,75 +1,75 @@
-"""openalex impute-country — country imputation pipeline (Pass 0-C).
+"""openalex impute-country — recover missing country_code directly in JSONL before DB conversion."""
 
-Standalone command. Unlike the (deprecated) `impute` subgroup, this is the
-only imputation path currently maintained — kept as a top-level command
-rather than nested under a group with sources that no longer apply.
-"""
+from __future__ import annotations
 
+from pathlib import Path
 import click
+from rich.console import Console
 
-from openalex.country_imputation_workflow import run_country_imputation
+from openalex.impute_country_jsonl import (
+    JSONLCountryImputer,
+    default_output_path,
+    interactive_menu,
+)
+
+console = Console()
 
 
 @click.command("impute-country")
+@click.argument("input_path", required=False, type=click.Path(dir_okay=False))
 @click.option(
-    "--db-path",
-    prompt="Path to database",
-    type=click.Path(exists=True, dir_okay=False),
-    help="Path to the .duckdb file to run country imputation against.",
+    "--output",
+    "-o",
+    "output_path",
+    default=None,
+    help="Path to output JSONL file (default: <input>_imputed.jsonl).",
 )
 @click.option(
-    "--auto-write",
-    is_flag=True,
-    default=False,
-    help=(
-        "Commit Pass B (country-name match) and region-pass matches "
-        "automatically. Without this flag, those passes only print "
-        "candidate matches for review — nothing is written for them. "
-        "Pass 0 (ROR API repair) and Pass A (institution join) always "
-        "write, since they carry no ambiguity."
-    ),
-)
-@click.option(
-    "--ror-test-limit",
+    "--limit",
     type=int,
     default=None,
-    help=(
-        "Cap Pass 0 to the first N institutions needing a ROR API lookup. "
-        "Use this for a quick validation run on a new dataset before "
-        "committing to the full (potentially long) live-API batch."
-    ),
+    help="Process only the first N JSON records (useful for testing).",
 )
-def impute_country_command(db_path: str, auto_write: bool, ror_test_limit: int) -> None:
-    """Recover missing country_code values in `contributions`.
+@click.option(
+    "--ror/--no-ror",
+    default=True,
+    help="Enable/disable ROR API lookups for institutions with an ROR ID (default: enabled).",
+)
+def impute_country_command(
+    input_path: str | None,
+    output_path: str | None,
+    limit: int | None,
+    ror: bool,
+) -> None:
+    """Recover missing country_code values directly in JSONL before database conversion.
 
     \b
-    Runs four passes, most trustworthy first:
-      0. ROR API institution repair — fixes institutions.country_code via
-         the live ROR API (exact ID match, always writes).
-      A. Join-fill from a matched institution_id (always writes).
-      B. Country-name keyword match via pycountry (review-first by default;
-         pass --auto-write to commit after reviewing the printed sample).
-      C. Sub-national region matching — US states, Indian states (same
-         review-first behavior as Pass B).
-
-    \b
-    Example:
-      openalex impute-country --db-path data/db/mydata.duckdb
-      openalex impute-country --db-path data/db/mydata.duckdb --auto-write
-      openalex impute-country --db-path data/db/mydata.duckdb --ror-test-limit 10
+    Examples:
+      openalex impute-country
+      openalex impute-country data/raw/papers.jsonl
+      openalex impute-country data/raw/papers.jsonl -o data/raw/papers_imputed.jsonl
+      openalex impute-country data/raw/papers.jsonl --limit 1000
     """
-    summary = run_country_imputation(
-        db_path,
-        auto_write=auto_write,
-        ror_test_limit=ror_test_limit,
-    )
+    if not input_path:
+        interactive_menu()
+        return
 
-    click.echo("\n--- Summary ---")
-    click.echo(f"Start nulls:  {summary['start_nulls']:,}")
-    click.echo(f"End nulls:    {summary['end_nulls']:,}")
-    click.echo(f"Recovered:    {summary['total_recovered']:,}")
-    if not auto_write:
-        click.echo(
-            "\nPass B / region-pass matches were found but not written "
-            "(review-only mode). Re-run with --auto-write to commit them."
-        )
+    in_file = Path(input_path)
+    if not in_file.exists():
+        console.print(f"[bold red]ERROR: File does not exist:[/bold red] {in_file}")
+        raise SystemExit(1)
+
+    out_file = output_path if output_path else default_output_path(input_path)
+
+    imputer = JSONLCountryImputer(
+        input_path=str(in_file),
+        output_path=out_file,
+        use_ror=ror,
+        test_limit=limit,
+    )
+    try:
+        imputer.run()
+    except KeyboardInterrupt:
+        console.print("\n[yellow]Interrupted by user.[/yellow]")
+    except Exception as exc:
+        console.print(f"\n[bold red]ERROR:[/bold red] {exc}")
