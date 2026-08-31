@@ -45,36 +45,39 @@ uv run openalex init
 # 3. Edit config/topics.txt — add topic IDs (one per line, format: T10020)
 # 4. Edit config/anchor.txt — add must-find DOI/title anchor papers
 
-# 5.Extract the keywords (TFIDF + KeyBERT)
-  uv run openalex extract-keywords --use-keybert --keybert-model allenai-specter <FILE>
+# 5. Extract the keywords (TFIDF + KeyBERT)
+uv run openalex extract-keywords --use-keybert --keybert-model allenai-specter <FILE>
 
-# 5. Validate before collecting
+# 6. Validate before collecting
 uv run openalex validate --no-api    # syntax check, no internet needed
 uv run openalex validate             # + API existence check for topic IDs
 
-# 6. Explore
+# 7. Explore
 uv run openalex search               # keyword count + anchor coverage check
 uv run openalex get-topics --details --csv   # discover topic IDs
 uv run openalex search-filtered      # keyword+topic count + anchor coverage check
-uv run openalex check-anchor         # explicit anchor coverage command
+uv run openalex check-anchor         # explicit anchor coverage check
+uv run openalex topic-search         # analyze missing topics
 
-# 7.
-uv run openalex topic-search          #Analyze missing topics
-
-# 7. Sample before full download
+# 8. Sample before full download
 uv run openalex sample --size 385    # random validation sample
 
-# 8. Collect
+# 9. Collect
 uv run openalex download             # download all → JSONL (~820 MB)
+
+# 10. Impute Country (JSONL-level)
+uv run openalex impute-country       # recover missing country_code in JSONL before DB conversion
+
+# 11. Convert to Database & Health Report
 uv run openalex convert-to-db        # JSONL → DuckDB
 uv run openalex check-db             # paper-centric coverage health report
 
-# 9. Optional WoS and DOI overlap tools
+# 12. Optional WoS and DOI overlap tools
 uv run openalex import-wos                     # per-country WoS Excel overlay
 uv run openalex import-wos-csv data/wos.csv    # consolidated WoS CSV import
 uv run openalex compare-dois --wos-csv data/wos.csv --export-dir data/doi_overlap
 
-# 10. Impute missing institution/country
+# 13. Impute missing institution/country (DB-level / LLM / PDF)
 uv run openalex impute --help                  # list imputation sources
 uv run openalex impute crossref                # restore raw_affiliation_string from CrossRef by DOI
 uv run openalex impute llm --dry-run           # preview LLM imputation over raw_affiliation_string
@@ -156,7 +159,7 @@ uv run openalex wos-import-impute \
 The full docs are an [Astro Starlight](https://starlight.astro.build) site at
 **https://darunesh1.github.io/openAlex_data_collection/** with two sidebars:
 
-- **User Guide** — overview, installation, quick start, configuration, workflow, and a hand-written page per CLI command (`init`, `extract-keywords`, `build-categorized-query`, `validate`, `search`, `get-topics`, `check-anchor`, `sample`, `download`, `convert-to-db`, `check-db`, `compare-dois`, `import-wos`, `import-wos-csv`, `wos-import-impute`, `export-format`, `impute crossref`, `impute llm`, `impute pdf`).
+- **User Guide** — overview, installation, quick start, configuration, workflow, and a hand-written page per CLI command (`init`, `extract-keywords`, `build-categorized-query`, `validate`, `search`, `get-topics`, `check-anchor`, `sample`, `download`, `impute-country`, `convert-to-db`, `check-db`, `compare-dois`, `import-wos`, `import-wos-csv`, `wos-import-impute`, `export-format`, `impute crossref`, `impute llm`, `impute pdf`).
 - **Developer Guide** — architecture, pipeline data flow, DuckDB schema, dependencies, testing, contributing, plus one reference page per `openalex/*.py` module and per command implementation.
 
 To run the docs locally:
